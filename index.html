@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>الثلاجة - الشيف الذكي</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Lemonada:wght@500;700&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+    <script type="importmap">
+    {
+      "imports": {
+        "@google/genai": "https://esm.sh/@google/genai"
+      }
+    }
+    </script>
+    <style>
+      body {
+        font-family: 'Tajawal', sans-serif;
+        background-color: #f1f5f9; /* bg-slate-100 */
+        color: #1e293b; /* text-slate-800 */
+      }
+      .hidden {
+        display: none;
+      }
+      @keyframes fadeInScale {
+        from { opacity: 0; transform: scale(0.95); }
+        to { opacity: 1; transform: scale(1); }
+      }
+      .animate-fade-in-scale {
+        animation: fadeInScale 0.3s ease-out forwards;
+      }
+      .glowing-text {
+        font-family: 'Lemonada', cursive;
+        color: #0ea5e9; /* sky-500 */
+        text-shadow:
+            0 0 8px rgba(14, 165, 233, 0.5),
+            0 0 20px rgba(56, 189, 248, 0.4),
+            0 0 40px rgba(56, 189, 248, 0.3);
+      }
+      /* Custom styles for loader */
+      @keyframes pulse {
+        50% { opacity: .5; }
+      }
+      .animate-pulse {
+        animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+      }
+      @keyframes spin {
+        to { transform: rotate(360deg); }
+      }
+      .animate-spin {
+        animation: spin 1.5s linear infinite;
+      }
+    </style>
+</head>
+<body class="flex flex-col items-center p-4 min-h-screen">
+
+    <main id="app" class="w-full flex-grow flex items-center justify-center">
+        
+        <!-- Fridge View -->
+        <div id="fridge-view" class="w-full">
+            <div class="w-full max-w-6xl mx-auto flex flex-col lg:flex-row gap-8 p-4">
+                <!-- Left Column: Ingredients Selection -->
+                <div class="lg:w-2/3 w-full">
+                    <header class="text-center mb-8 mt-4 lg:mt-0">
+                        <h1 class="text-5xl lg:text-6xl font-bold drop-shadow-sm glowing-text">الثلاجة</h1>
+                        <p class="text-2xl mt-4 text-slate-600 font-medium">
+                            اذا اجاك خطار لاتحتار
+                        </p>
+                    </header>
+
+                    <div class="bg-white rounded-2xl shadow-xl p-6">
+                        <div id="categories-container" class="flex flex-wrap justify-center gap-3 mb-6">
+                            <!-- Category buttons will be inserted here by JS -->
+                        </div>
+                        
+                        <div class="bg-slate-50 p-4 rounded-lg min-h-[200px]">
+                            <div id="ingredients-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
+                                <!-- Ingredient buttons will be inserted here by JS -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Column: Basket -->
+                <div class="lg:w-1/3 w-full lg:sticky lg:top-8 self-start">
+                    <div class="bg-white rounded-2xl shadow-xl p-6 h-full flex flex-col min-h-[300px] lg:min-h-0">
+                        <h2 class="text-2xl font-bold text-slate-800 mb-4 border-b-2 border-sky-500 pb-2">مكوناتي المختارة</h2>
+                        
+                        <div id="selected-ingredients-container" class="flex-grow p-2 bg-slate-50 rounded-lg min-h-[100px]">
+                           <div class="flex items-center justify-center h-full text-center">
+                              <p class="text-slate-400">ستظهر مكوناتك المختارة هنا</p>
+                           </div>
+                        </div>
+                        
+                        <div class="mt-auto pt-6">
+                            <button id="generate-recipe-btn" disabled class="w-full px-6 py-4 bg-sky-600 text-white text-lg font-bold rounded-lg shadow-lg hover:bg-sky-700 transition-all duration-300 disabled:bg-slate-300 disabled:cursor-not-allowed transform hover:scale-105">
+                                اختار مكونين عالأقل
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recipe View (hidden by default) -->
+        <div id="recipe-view" class="hidden w-full max-w-4xl mx-auto">
+            <!-- Loader -->
+            <div id="loader" class="hidden flex flex-col items-center justify-center h-full text-center text-slate-600 p-8">
+                <svg class="w-20 h-20 mb-4 text-sky-500 animate-pulse" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12Z" stroke="currentColor" stroke-opacity="0.25" stroke-width="4"></path>
+                    <path d="M12 2V6" stroke="currentColor" stroke-width="4" stroke-linecap="round" class="animate-spin" style="transform-origin: center"></path>
+                </svg>
+                <p class="text-xl font-medium text-slate-800">دا أسأل الشيف الذكي...</p>
+                <p class="mt-2 text-slate-500">لحظات والشيف يجاوبك...</p>
+            </div>
+            <!-- Error Message -->
+            <div id="error-message" class="hidden text-center p-8 bg-rose-50 border border-rose-200 rounded-lg shadow-md max-w-md mx-auto">
+                <h2 class="text-2xl font-bold text-rose-800 mb-2">عذراً!</h2>
+                <p id="error-text" class="text-rose-600 mb-4"></p>
+                <button id="error-back-btn" class="px-6 py-2 bg-rose-600 text-white font-bold rounded-lg hover:bg-rose-700 transition-colors">
+                    الرجوع للثلاجة
+                </button>
+            </div>
+            <!-- Recipe Card -->
+            <div id="recipe-card" class="hidden relative bg-white rounded-2xl shadow-xl overflow-hidden my-8 animate-fade-in-scale">
+                 <div class="p-6 md:p-8">
+                    <h1 id="recipe-name" class="text-3xl md:text-4xl font-bold text-sky-600 mb-3"></h1>
+                    <p id="recipe-description" class="text-slate-600 text-lg mb-8 leading-relaxed"></p>
+
+                    <div class="grid grid-cols-1 md:grid-cols-5 gap-8 mb-8">
+                        <div class="md:col-span-2">
+                            <h2 class="text-2xl font-bold text-slate-800 border-b-2 border-sky-500 pb-2 mb-4">المقادير</h2>
+                            <ul id="recipe-ingredients" class="space-y-2 list-disc list-inside text-slate-600"></ul>
+                        </div>
+                        <div class="md:col-span-3">
+                             <h2 class="text-2xl font-bold text-slate-800 border-b-2 border-sky-500 pb-2 mb-4">طريقة التحضير</h2>
+                            <ol id="recipe-instructions" class="space-y-4 text-slate-600"></ol>
+                        </div>
+                    </div>
+
+                    <div class="border-t border-slate-200 pt-6 mt-6 flex flex-col sm:flex-row items-center justify-center gap-4">
+                        <button id="recipe-back-btn" class="w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-3 bg-sky-600 text-white font-bold rounded-lg shadow-md hover:bg-sky-700 transition-all duration-300 transform hover:scale-105">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" /></svg>
+                            الرجوع للثلاجة
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <footer class="text-center py-4 text-slate-500 text-sm">
+        <div class="flex justify-center items-center gap-6 mb-4">
+            <a href="https://wa.me/9647809001539" target="_blank" rel="noopener noreferrer" class="text-slate-500 hover:text-green-500 transition-colors" aria-label="WhatsApp">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="currentColor" viewBox="0 0 24 24"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.886-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981zm11.387-5.464c-.074-.124-.272-.198-.57-.347-.297-.149-1.758-.868-2.031-.967-.272-.099-.47-.149-.669.149-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.521.151-.172.2-.296.3-.495.099-.198.05-.371-.025-.521-.075-.148-.669-1.611-.916-2.206-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01s-.521.074-.792.372c-.272.296-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.203 5.076 4.487.709.306 1.262.489 1.694.626.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414z"/></svg>
+            </a>
+            <a href="https://instagram.com/kglt0" target="_blank" rel="noopener noreferrer" class="text-slate-500 hover:text-pink-500 transition-colors" aria-label="Instagram">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.85s-.011 3.585-.069 4.85c-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.85-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.85s.012-3.584.07-4.85c.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.85-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948s.014 3.667.072 4.947c.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072s3.667-.014 4.947-.072c4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.947s-.014-3.667-.072-4.947c-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.689-.073-4.948-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.162 6.162 6.162 6.162-2.759 6.162-6.162-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4s1.791-4 4-4 4 1.79 4 4-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.441 1.441 1.441 1.441-.645 1.441-1.441-.645-1.44-1.441-1.44z"/></svg>
+            </a>
+        </div>
+        <p>&copy; 2025 كرار عباس</p>
+    </footer>
+    
+    <script type="module">
+        import { GoogleGenAI, Type } from "@google/genai";
+
+        // --- AI Client Initialization ---
+        // -------------------------------------------------------------------------
+        // هام: استبدل "ضع مفتاح API الخاص بك هنا" بمفتاح الواجهة البرمجية الخاص بك
+        // -------------------------------------------------------------------------
+        const API_KEY = "2IgFwM5pPRXjP0sF0xgnbO4YSQkKY3LTbX2d1iPgAm"; 
+        // -------------------------------------------------------------------------
+
+        const ai = new GoogleGenAI({ apiKey: API_KEY });
+        
+        // --- Data Section ---
+        const INGREDIENT_CATEGORIES = [
+          { name: 'خضروات', icon: '🥦', items: [
+            { name: 'طماطم' }, { name: 'خيار' }, { name: 'بصل' }, { name: 'بطاطس' }, { name: 'باذنجان' }, 
+            { name: 'فلفل أخضر' }, { name: 'ثوم' }, { name: 'ليمون' }, { name: 'بقدونس' }, { name: 'نعناع' },
+            { name: 'كزبرة' }, { name: 'سبانخ' }, { name: 'جزر' }, { name: 'كوسا (شجر)' }, { name: 'قرنبيط (قنبيط)' },
+            { name: 'بروكلي' }, { name: 'خس' }, { name: 'فلفل حار' }, { name: 'زنجبيل' }, { name: 'فطر' },
+            { name: 'بصل أخضر' }, { name: 'كراث' }, { name: 'لهانة (ملفوف)' }, { name: 'لهانة حمراء' }, { name: 'شلغم (لفت)' },
+            { name: 'شوندر (بنجر)' }, { name: 'فجل' }, { name: 'بامية' }, { name: 'بازلاء' }, { name: 'ذرة' },
+            { name: 'فلفل ألوان' }, { name: 'هليون' }, { name: 'خرشوف (أرضي شوكي)' }, { name: 'يقطين (قرع)' }, { name: 'بطاطا حلوة' },
+            { name: 'كرفس' }, { name: 'سلق' }, { name: 'جرجير' }, { name: 'ريحان' }, { name: 'شبت' },
+            { name: 'زعتر أخضر' }, { name: 'روزماري (إكليل الجبل)' }, { name: 'بقلة' }, { name: 'هندباء' }, { name: 'لسان الثور' },
+            { name: 'ليمون حامض' }, { name: 'زيتون' }, { name: 'قثاء (أته)' }, { name: 'لوف' }, { name: 'فلفل أصفر' },
+            { name: 'فلفل أحمر' }, { name: 'كرنب' }, { name: 'براعم الفاصوليا' }, { name: 'قلقاس' }, { name: 'شمّر' },
+            { name: 'ملوخية' }, { name: 'ورق عنب' }, { name: 'خردل أخضر' }, { name: 'جزر أبيض' }, { name: 'بصل أحمر' },
+            { name: 'ثوم معمر' }, { name: 'هالابينو' }, { name: 'لومي (ليمون مجفف)' }, { name: 'أفوكادو' }, { name: 'طرخون' },
+            { name: 'مردقوش' }, { name: 'نارنج' }, { name: 'خيار شمبر' }, { name: 'براعم بروكسل' }, { name: 'بصل بري' }
+          ]},
+          { name: 'فواكه', icon: '🍎', items: [
+              { name: 'تمر' }, { name: 'تين' }, { name: 'برتقال' }, { name: 'رمان' }, { name: 'مشمش مجفف' }, { name: 'زبيب' },
+              { name: 'تفاح أحمر' }, { name: 'تفاح أخضر' }, { name: 'موز' }, { name: 'عنب' }, { name: 'فراولة' },
+              { name: 'كرز' }, { name: 'خوخ' }, { name: 'دراق' }, { name: 'إجاص (كمثرى)' }, { name: 'بطيخ (رقي)' },
+              { name: 'شمام' }, { name: 'كيوي' }, { name: 'مانجو' }, { name: 'أناناس' }, { name: 'بابايا' },
+              { name: 'جوافة' }, { name: 'سفرجل' }, { name: 'توت' }, { name: 'عليق' }, { name: 'ليمون حلو' },
+              { name: 'كريب فروت' }, { name: 'يوسفي (لالنكي)' }, { name: 'كاكي' }, { name: 'برقوق' }, { name: 'قمر الدين' },
+              { name: 'جوز الهند' }, { name: 'توت بري' }, { name: 'عنب الثعلب' }, { name: 'باشن فروت' }, { name: 'كرز حامض' },
+              { name: 'ليتشي' }, { name: 'رامبوتان' }, { name: 'فاكهة التنين' }, { name: 'ستار فروت' }, { name: 'شمام كوز العسل' },
+              { name: 'كمكوات' }, { name: 'بوملي' }, { name: 'تمر هندي' }, { name: 'عناب' }, { name: 'توت الغوجي' },
+              { name: 'كشمش' }, { name: 'نبق (كنار)' }, { name: 'أكي' }, { name: 'دوريان' }, { name: 'جاك فروت' }
+          ]},
+          { name: 'لحوم ودواجن وأسماك', icon: '🥩', items: [
+            { name: 'لحم غنم' }, { name: 'لحم بقر' }, { name: 'صدر دجاج' }, { name: 'فخذ دجاج' }, { name: 'دجاجة كاملة' },
+            { name: 'لحم مفروم' }, { name: 'سمك' }, { name: 'روبيان (قريدس)' }, { name: 'كبدة' }, { name: 'لحم عجل' },
+            { name: 'لحم جمل' }, { name: 'لحم ماعز' }, { name: 'أضلاع غنم (ريش)' }, { name: 'كتف غنم' }, { name: 'فخذ غنم' },
+            { name: 'رقبة غنم' }, { name: 'أضلاع بقر' }, { name: 'ستيك بقري' }, { name: 'لسان بقر' }, { name: 'مخ' },
+            { name: 'كلاوي' }, { name: 'قلب' }, { name: 'كراعين (مقادم)' }, { name: 'دهن (لية)' }, { name: 'نقانق (سجق)' },
+            { name: 'بسطرمة' }, { name: 'قاورما' }, { name: 'ديك رومي' }, { name: 'أجنحة دجاج' }, { name: 'قوانص دجاج' },
+            { name: 'قلوب دجاج' }, { name: 'كبدة دجاج' }, { name: 'بط' }, { name: 'أوز' }, { name: 'سمان (فري)' },
+            { name: 'حمام' }, { name: 'أرانب' }, { name: 'سمك سلمون' }, { name: 'سمك تونة' }, { name: 'سمك سردين' },
+            { name: 'سمك ماكريل' }, { name: 'سمك كنعد' }, { name: 'سمك زبيدي' }, { name: 'سمك صبور' }, { name: 'سمك بوري' },
+            { name: 'سمك بلطي (مشط)' }, { name: 'سمك شبوط (بني)' }, { name: 'سمك قطان' }, { name: 'سمك هامور' }, { name: 'سمك شعري' },
+            { name: 'سمك صافي' }, { name: 'سمك سيباس' }, { name: 'فيليه سمك' }, { name: 'كافيار' }, { name: 'محار' },
+            { name: 'بلح البحر' }, { name: 'أخطبوط' }, { name: 'حبار (كلماري)' }, { name: 'سرطان البحر' }, { name: 'جراد البحر (لوبستر)' },
+            { name: 'تونة معلبة' }, { name: 'سردين معلب' }, { name: 'أنشوجة' }, { name: 'لحم غزال' }, { name: 'لحم جاموس' },
+            { name: 'عظام للمرق' }, { name: 'شحم' }, { name: 'لحم دجاج مفروم' }, { name: 'مرتديلا' }, { name: 'سلامي' }
+          ]},
+          { name: 'ألبان وأجبان', icon: '🧀', items: [
+            { name: 'حليب' }, { name: 'زبادي (روبة)' }, { name: 'جبن أبيض' }, { name: 'بيض' }, { name: 'زبدة' },
+            { name: 'قشطة (قيمر)' }, { name: 'لبنة' }, { name: 'جبن موزاريلا' }, { name: 'جبن كريمي' }, { name: 'حليب كامل الدسم' },
+            { name: 'حليب قليل الدسم' }, { name: 'حليب خالي الدسم' }, { name: 'حليب مكثف' }, { name: 'حليب مبخر' }, { name: 'حليب بودرة' },
+            { name: 'لبن عيران (شنينة)' }, { name: 'حليب الماعز' }, { name: 'كريمة طبخ' }, { name: 'كريمة خفق' }, { name: 'قشطة حامضة' },
+            { name: 'جبن حلوم' }, { name: 'جبن عكاوي' }, { name: 'جبن قشقوان' }, { name: 'جبن فيتا' }, { name: 'جبن بارميزان' },
+            { name: 'جبن شيدر' }, { name: 'جبن ريكوتا' }, { name: 'جبن غرويير' }, { name: 'جبن إيمنتال' }, { name: 'جبن أزرق' },
+            { name: 'جبن بري' }, { name: 'جبن كاممبير' }, { name: 'جبن ماسكربون' }, { name: 'جبن قريش' }, { name: 'جبن مجدول' },
+            { name: 'جبن نابلسي' }, { name: 'جبن كيري' }, { name: 'جبن مثلثات' }, { name: 'جميد' }, { name: 'لبأ' },
+            { name: 'زبدة مملحة' }, { name: 'سمن بلدي' }, { name: 'سمن نباتي' }, { name: 'دهن حر' }, { name: 'زبادي يوناني' },
+            { name: 'بيض سمان' }, { name: 'بيض بط' }, { name: 'بياض بيض' }, { name: 'صفار بيض' }, { name: 'حليب صويا' },
+            { name: 'حليب لوز' }, { name: 'حليب شوفان' }, { name: 'حليب جوز هند' }, { name: 'جبن نباتي' }, { name: 'زبادي نباتي' },
+            { name: 'جبن للدهن' }, { name: 'كفير' }, { name: 'مصل اللبن' }, { name: 'بودنغ' }, { name: 'كاسترد' },
+            { name: 'جبنة عربية' }, { name: 'زبدة غير مملحة' }
+          ]},
+          { name: 'بقوليات وحبوب', icon: '🌾', items: [
+            { name: 'عدس' }, { name: 'حمص' }, { name: 'فول' }, { name: 'فاصوليا بيضاء' }, { name: 'فاصوليا حمراء' },
+            { name: 'أرز (تمن)' }, { name: 'برغل' }, { name: 'معكرونة' }, { name: 'خبز' }, { name: 'طحين' },
+            { name: 'سميد' }, { name: 'عدس أحمر' }, { name: 'عدس أخضر' }, { name: 'عدس أسود' }, { name: 'حمص مجروش' },
+            { name: 'فول مجروش' }, { name: 'فاصوليا سوداء' }, { name: 'فاصوليا منقطة' }, { name: 'لوبيا' }, { name: 'ماش' },
+            { name: 'أرز بسمتي' }, { name: 'أرز مصري' }, { name: 'أرز بني' }, { name: 'أرز بري' }, { name: 'أرز عنبر' },
+            { name: 'برغل ناعم' }, { name: 'برغل خشن' }, { name: 'فريكة' }, { name: 'جريش (هريس)' }, { name: 'شوفان' },
+            { name: 'رقائق شوفان' }, { name: 'كينوا' }, { name: 'كسكس' }, { name: 'شعير' }, { name: 'ذرة حبوب' },
+            { name: 'فشار' }, { name: 'نشاء الذرة' }, { name: 'طحين أرز' }, { name: 'طحين حمص' }, { name: 'طحين لوز' },
+            { name: 'سباغيتي' }, { name: 'شعرية' }, { name: 'نودلز' }, { name: 'لازانيا' }, { name: 'خبز عربي' },
+            { name: 'خبز صاج' }, { name: 'خبز تورتيلا' }, { name: 'خبز توست' }, { name: 'صمون' }, { name: 'بقسماط' },
+            { name: 'حنطة (قمح)' }, { name: 'بذور الكتان' }, { name: 'بذور الشيا' }, { name: 'بذور دوار الشمس' }, { name: 'بذور اليقطين' }
+          ]},
+          { name: 'الخبز والمعجنات', icon: '🥖', items: [
+            { name: 'خبز لبناني' }, { name: 'خبز صاج' }, { name: 'خبز تَنور' }, { name: 'خبز فرنسي' }, { name: 'صمون حجري' }, 
+            { name: 'كرواسان' }, { name: 'فطيرة سبانخ' }, { name: 'فطيرة جبن' }, { name: 'فطيرة لحم' }, { name: 'مناقيش زعتر' },
+            { name: 'مناقيش جبن' }, { name: 'بيتزا' }, { name: 'عجينة بيتزا' }, { name: 'لحم بعجين' }, { name: 'خبز التورتيلا' },
+            { name: 'خبز البرجر' }, { name: 'خبز هوت دوغ' }, { name: 'توست أبيض' }, { name: 'توست أسمر' }, { name: 'كعك بالسمسم' },
+            { name: 'بقصم' }, { name: 'خبز الشراك' }, { name: 'عجينة البف باستري' }, { name: 'عجينة الفيلو' }, { name: 'عجينة سمبوسك' },
+            { name: 'بورك' }, { name: 'خبز البطاطا' }, { name: 'خبز الذرة' }, { name: 'خبز الشعير' }, { name: 'خبز الشوفان' },
+            { name: 'خبز خالي من الجلوتين' }, { name: 'بريوش' }, { name: 'بان كيك' }, { name: 'وافل' }, { name: 'كريب' },
+            { name: 'دونات' }, { name: 'مافن' }, { name: 'بسكويت' }, { name: 'غريبة' }, { name: 'معمول' },
+            { name: 'كليجة' }, { name: 'خبز بيتا' }, { name: 'خبز نان' }, { name: 'خبز فوكاشيا' }, { name: 'خبز سياباتا' },
+            { name: 'خبز الجاودار' }, { name: 'بيغل' }, { name: 'عجينة الكرواسان' }, { name: 'عجينة العشر دقائق' }, { name: 'عجينة القطايف' },
+            { name: 'عجينة الكنافة' }, { name: 'صمون كهربائي' }, { name: 'خبز عروك' }, { name: 'خبز التمر' }, { name: 'خبز بالزيتون' },
+            { name: 'خبز بالثوم' }, { name: 'كرواسان بالجبن' }, { name: 'كرواسان بالزعتر' }, { name: 'كرواسان بالشوكولاتة' }, { name: 'باتيه' },
+            { name: 'دانيش' }, { name: 'بريتزل' }, { name: 'عجينة تارت' }, { name: 'أصابع الخبز' }, { name: 'خبز محمص' },
+            { name: 'خبز بوري' }
+          ]},
+          { name: 'بهارات ومواد جافة', icon: '🧂', items: [
+            { name: 'ملح' }, { name: 'فلفل أسود' }, { name: 'كركم' }, { name: 'كاري' }, { name: 'كمون' },
+            { name: 'بابريكا' }, { name: 'قرفة (دارسين)' }, { name: 'هيل (هال)' }, { name: 'قرنفل (مسمار)' }, { name: 'نومي بصرة' },
+            { name: 'ورق غار' }, { name: 'زعتر' }, { name: 'سماق' }, { name: 'معجون طماطم' }, { name: 'كاتشاب' }, { name: 'خردل' },
+            { name: 'زيت طبخ' }, { name: 'زيت زيتون' }, { name: 'دبس رمان' }, { name: 'طحينة (راشي)' }, { name: 'مكسرات' }, { name: 'سمسم' },
+            { name: 'بهارات كبسة'}
+          ]},
+        ];
+
+        // --- App State ---
+        const state = {
+            selectedIngredients: [],
+            activeCategory: INGREDIENT_CATEGORIES[0].name,
+        };
+
+        // --- DOM Elements ---
+        const appContainer = document.getElementById('app');
+        const fridgeView = document.getElementById('fridge-view');
+        const recipeView = document.getElementById('recipe-view');
+        const categoriesContainer = document.getElementById('categories-container');
+        const ingredientsGrid = document.getElementById('ingredients-grid');
+        const selectedContainer = document.getElementById('selected-ingredients-container');
+        const generateBtn = document.getElementById('generate-recipe-btn');
+        const loader = document.getElementById('loader');
+        const recipeCard = document.getElementById('recipe-card');
+        const errorMessage = document.getElementById('error-message');
+        const errorText = document.getElementById('error-text');
+        const recipeNameEl = document.getElementById('recipe-name');
+        const recipeDescEl = document.getElementById('recipe-description');
+        const recipeIngredientsEl = document.getElementById('recipe-ingredients');
+        const recipeInstructionsEl = document.getElementById('recipe-instructions');
+        const recipeBackBtn = document.getElementById('recipe-back-btn');
+        const errorBackBtn = document.getElementById('error-back-btn');
+
+        // --- Functions ---
+        async function generateRecipeWithAI(ingredients) {
+            const prompt = `عندي هاي المكونات بالثلاجة: ${ingredients.join('، ')}. اقترح عليّ وصفة طبخ عراقية سهلة ولذيذة أقدر أسويها.`;
+
+            const response = await ai.models.generateContent({
+                model: "gemini-1.5-flash",
+                contents: [{ role: "user", parts: [{ text: prompt }] }],
+                generationConfig: {
+                    responseMimeType: "application/json",
+                },
+                systemInstruction: {
+                    role: "model",
+                    parts: [{ text: `أنت شيف عراقي ماهر ومبدع. مهمتك هي مساعدة المستخدمين على طبخ وجبات عراقية لذيذة باستخدام المكونات المتوفرة لديهم. يجب أن تكون جميع ردودك باللهجة العراقية الدارجة، ودودة، ومفيدة. قدم الوصفات بأسلوب واضح ومبسط وبتنسيق JSON يحتوي على الحقول التالية: "name" (اسم الوصفة), "description" (وصف قصير), "ingredients" (مصفوفة من المقادير), و "instructions" (مصفوفة من خطوات التحضير).`}]
+                },
+            });
+
+            try {
+                const jsonText = response.response.text().trim();
+                const recipeData = JSON.parse(jsonText);
+                if (!recipeData.name || !recipeData.ingredients || !recipeData.instructions) {
+                    throw new Error("Invalid recipe format received from AI.");
+                }
+                return recipeData;
+            } catch (e) {
+                console.error("Failed to parse AI response:", response.response.text(), e);
+                throw new Error("ما كدرت أفهم رد الشيف الذكي، يمكن صار اكو خلل فني.");
+            }
+        }
+
+
+        function renderCategories() {
+            categoriesContainer.innerHTML = '';
+            INGREDIENT_CATEGORIES.forEach(category => {
+                const btn = document.createElement('button');
+                btn.className = `flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-full transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-white focus:ring-sky-500 ${state.activeCategory === category.name ? 'bg-sky-600 text-white shadow-md' : 'bg-slate-200 text-slate-700 hover:bg-slate-300'}`;
+                btn.innerHTML = `<span aria-hidden="true">${category.icon}</span><span>${category.name}</span>`;
+                btn.onclick = () => {
+                    state.activeCategory = category.name;
+                    render();
+                };
+                categoriesContainer.appendChild(btn);
+            });
+        }
+
+        function renderIngredients() {
+            ingredientsGrid.innerHTML = '';
+            const category = INGREDIENT_CATEGORIES.find(c => c.name === state.activeCategory);
+            if (!category) return;
+
+            category.items.forEach(ingredient => {
+                const btn = document.createElement('button');
+                const isSelected = state.selectedIngredients.includes(ingredient.name);
+                btn.className = `p-3 text-center rounded-lg transition-all duration-200 text-sm font-medium ${isSelected ? 'bg-sky-500 text-white ring-2 ring-sky-300 scale-105 shadow-lg' : 'bg-slate-200 text-slate-700 hover:bg-slate-300'}`;
+                btn.textContent = ingredient.name;
+                btn.onclick = () => toggleIngredient(ingredient.name);
+                ingredientsGrid.appendChild(btn);
+            });
+        }
+
+        function renderSelectedIngredients() {
+            if (state.selectedIngredients.length === 0) {
+                selectedContainer.innerHTML = `<div class="flex items-center justify-center h-full text-center"><p class="text-slate-400">ستظهر مكوناتك المختارة هنا</p></div>`;
+            } else {
+                selectedContainer.innerHTML = '';
+                const list = document.createElement('ul');
+                list.className = 'flex flex-wrap gap-2';
+                state.selectedIngredients.forEach(ingredient => {
+                    const item = document.createElement('li');
+                    item.className = 'bg-sky-500 text-white flex items-center gap-2 pl-3 pr-2 py-1 rounded-full animate-fade-in-scale';
+                    item.innerHTML = `<span class="font-medium text-sm">${ingredient}</span>
+                                      <button data-ingredient="${ingredient}" class="remove-btn bg-sky-700/50 hover:bg-sky-700 rounded-full p-0.5 transition-colors" aria-label="إزالة ${ingredient}">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+                                      </button>`;
+                    list.appendChild(item);
+                });
+                selectedContainer.appendChild(list);
+            }
+            updateGenerateButton();
+        }
+
+        function toggleIngredient(name) {
+            const index = state.selectedIngredients.indexOf(name);
+            if (index > -1) {
+                state.selectedIngredients.splice(index, 1);
+            } else {
+                state.selectedIngredients.push(name);
+            }
+            render();
+        }
+
+        function updateGenerateButton() {
+            const count = state.selectedIngredients.length;
+            if (count < 2) {
+                generateBtn.disabled = true;
+                generateBtn.textContent = 'اختار مكونين عالأقل';
+            } else {
+                generateBtn.disabled = false;
+                generateBtn.textContent = `اسأل الشيف الذكي (${count})`;
+            }
+        }
+
+        function showView(view) {
+            fridgeView.classList.toggle('hidden', view !== 'FRIDGE');
+            recipeView.classList.toggle('hidden', view !== 'RECIPE');
+        }
+
+        function showRecipe(recipe) {
+            loader.classList.add('hidden');
+            errorMessage.classList.add('hidden');
+            recipeCard.classList.remove('hidden');
+
+            recipeNameEl.textContent = recipe.name;
+            recipeDescEl.textContent = recipe.description;
+
+            recipeIngredientsEl.innerHTML = recipe.ingredients.map(ing => `<li>${ing}</li>`).join('');
+            recipeInstructionsEl.innerHTML = recipe.instructions.map((step, index) =>
+                `<li class="flex items-start">
+                    <span class="flex-shrink-0 bg-sky-600 text-white rounded-full h-7 w-7 text-sm flex items-center justify-center font-bold mr-4 mt-1">${index + 1}</span>
+                    <span class="flex-1">${step}</span>
+                </li>`
+            ).join('');
+        }
+
+        function showError(message) {
+            loader.classList.add('hidden');
+            recipeCard.classList.add('hidden');
+            errorMessage.classList.remove('hidden');
+            errorText.textContent = message;
+        }
+
+        async function handleFindRecipeClick() {
+            showView('RECIPE');
+            loader.classList.remove('hidden');
+            recipeCard.classList.add('hidden');
+            errorMessage.classList.add('hidden');
+            
+            if (!API_KEY || API_KEY === "ضع مفتاح API الخاص بك هنا") {
+                showError("يرجى وضع مفتاح الواجهة البرمجية (API Key) في ملف HTML لتشغيل التطبيق.");
+                return;
+            }
+
+            try {
+                const recipe = await generateRecipeWithAI(state.selectedIngredients);
+                showRecipe(recipe);
+            } catch (error) {
+                console.error("Error generating recipe:", error);
+                let userMessage = 'عذراً، حدث خطأ ما. حاول مرة أخرى.';
+                if (error instanceof Error) {
+                     userMessage = error.message.includes("API key") 
+                        ? "يبدو أن هناك مشكلة في مفتاح الواجهة البرمجية. يرجى مراجعة المفتاح الذي أدخلته." 
+                        : "لم نتمكن من الحصول على وصفة. حاول تغيير المكونات أو المحاولة مرة أخرى لاحقًا.";
+                }
+                showError(userMessage);
+            }
+        }
+
+        function handleBackClick() {
+            showView('FRIDGE');
+        }
+
+        // --- Initial Render and Event Listeners ---
+        function render() {
+            renderCategories();
+            renderIngredients();
+            renderSelectedIngredients();
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const requiredElements = {
+                appContainer, fridgeView, recipeView, categoriesContainer, ingredientsGrid,
+                selectedContainer, generateBtn, loader, recipeCard, errorMessage, errorText,
+                recipeNameEl, recipeDescEl, recipeIngredientsEl, recipeInstructionsEl,
+                recipeBackBtn, errorBackBtn
+            };
+
+            for (const [id, element] of Object.entries(requiredElements)) {
+                if (!element) {
+                    console.error(`Critical DOM element '${id}' is missing. The app cannot start.`);
+                    document.body.innerHTML = `<div style="text-align: center; padding: 2rem; font-family: sans-serif; color: red; background-color: #fff1f2; border: 1px solid #ffdde0; margin: 1rem; border-radius: 8px;">
+                                                خطأ حرج في التطبيق: المكون الأساسي <strong>'${id}'</strong> مفقود في ملف HTML.
+                                                <br>
+                                                الرجاء التأكد من صحة معرفات العناصر (IDs).
+                                               </div>`;
+                    return;
+                }
+            }
+            
+            render();
+
+            generateBtn.addEventListener('click', handleFindRecipeClick);
+            recipeBackBtn.addEventListener('click', handleBackClick);
+            errorBackBtn.addEventListener('click', handleBackClick);
+            
+            selectedContainer.addEventListener('click', (e) => {
+                const removeBtn = e.target.closest('.remove-btn');
+                if (removeBtn) {
+                    const ingredient = removeBtn.dataset.ingredient;
+                    if (ingredient) {
+                        toggleIngredient(ingredient);
+                    }
+                }
+            });
+
+            appContainer.addEventListener('click', (event) => {
+                if (event.target.closest('button')) {
+                    if (navigator.vibrate) {
+                        navigator.vibrate(50);
+                    }
+                }
+            });
+        });
+    </script>
+</body>
+</html>
